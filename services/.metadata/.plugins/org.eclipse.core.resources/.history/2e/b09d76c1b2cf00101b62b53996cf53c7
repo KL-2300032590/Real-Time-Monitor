@@ -1,0 +1,5 @@
+package com.telemetry.ingestion.dto;
+
+public class TelemetryEvent {
+
+}

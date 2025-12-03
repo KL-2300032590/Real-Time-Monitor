@@ -1,0 +1,71 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.1
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg14
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_DB: telemetry
+    volumes:
+      - tsdata:/var/lib/postgresql/data
+
+  ingestion-service:
+    build:
+      context: ./services/ingestion-service
+      dockerfile: Dockerfile
+    environment:
+      DB_HOST: timescaledb
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - kafka
+      - timescaledb
+    ports:
+      - "8000:8000"
+
+  analytics-worker:
+    build: ./workers/analytics-worker
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PG_CONN: postgresql://postgres:postgres@timescaledb:5432/telemetry
+      KAFKA_TOPIC: telemetry.raw
+    depends_on:
+      - kafka
+      - timescaledb
+
+  load-generator:
+    build: ./load-generator
+    environment:
+      INGEST_URL: http://ingestion-service:8000/api/v1/telemetry
+    depends_on:
+      - ingestion-service
+
+  dashboard:
+    build: ./frontend/dashboard
+    depends_on:
+      - ingestion-service
+    ports:
+      - "5173:80"
+
+volumes:
+  tsdata:

@@ -1,0 +1,5 @@
+package com.telemetry.ingestion.config;
+
+public class KafkaProducerConfig {
+
+}

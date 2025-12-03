@@ -1,0 +1,55 @@
+
+docker-compose up -d
+
+// setup hpyr table and table
+
+// backend service
+
+
+
+//check. whether backend and verify that kafka actually receicved your telemetry event
+
+docker exec -it infra-kafka-1 bash -c \
+"kafka-console-consumer --bootstrap-server localhost:29092 --topic telemetry.raw --from-beginning --timeout-ms 5000"
+
+kafka-topics --bootstrap-server localhost:29092 --list
+
+
+
+
+// workers
+
+cd workers/analytics-worker
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+///workers/analytics-worker
+KAFKA_BOOTSTRAP_SERVERS=localhost:29092 \
+PG_CONN="postgresql://postgres:postgres@timescaledb:5432/telemetry" \
+KAFKA_TOPIC=telemetry.raw \
+python consumer.py
+
+
+
+
+// Query TimescaleDB to verify aggregate rows were created.
+docker exec -it infra-timescaledb-1 psql -U postgres -d telemetry -c \
+"SELECT * FROM telemetry_aggregate ORDER BY window_start DESC LIMIT 10;"
+
+
+
+
+
+
+docker exec -it infra-timescaledb-1 psql -U postgres -d telemetry -c \
+"SELECT * FROM telemetry_aggregate ORDER BY window_start DESC LIMIT 10;"
+
+
+
+2️⃣ VERIFY WORKER IS RECEIVING EVENTS
+
+Run:
+
+docker exec -it infra-kafka-1 bash -c \
+"kafka-console-consumer --bootstrap-server localhost:9092 --topic telemetry.raw --from-beginning --timeout-ms 5000"
